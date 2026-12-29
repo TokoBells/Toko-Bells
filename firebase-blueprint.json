@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Public retail catalog item shared in real time between Toko Bells E-Commerce and ERP. Wholesale buyPrice is excluded and isolated in productCosts.",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "SKU code" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Product display name" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60, "description": "Primary Toko Bells category" },
+        "subcategory": { "type": "string", "minLength": 1, "maxLength": 80, "description": "Product subcategory" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24, "description": "Unit of measure" },
+        "sellPrice": { "type": "integer", "description": "Retail selling price in IDR" },
+        "stock": { "type": "integer", "description": "Live available stock quantity" },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"], "description": "Catalog visibility status" },
+        "lastOrderId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$", "description": "Atomic link to order decrementing stock" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update" }
+      },
+      "required": ["sku", "name", "category", "subcategory", "unit", "sellPrice", "stock", "status", "updatedAt"]
+    },
+    "ProductCost": {
+      "title": "ProductCost",
+      "description": "Admin-only wholesale purchase cost (buyPrice) isolated from public storefront.",
+      "type": "object",
+      "properties": {
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyPrice": { "type": "integer", "description": "Wholesale cost in IDR" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sku", "buyPrice", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer or admin profile containing PII (restricted to owner or admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 80 },
+        "postalCode": { "type": "string", "maxLength": 12 },
+        "role": { "type": "string", "enum": ["customer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Authorized customer e-commerce order synced in real time to ERP Sales module.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "buyerEmail": { "type": "string", "format": "email", "maxLength": 120 },
+        "buyerPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "shippingAddress": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "shippingCity": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "postalCode": { "type": "string", "maxLength": 12 },
+        "paymentMethod": { "type": "string", "enum": ["Transfer Bank", "QRIS", "COD"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "subtotal": { "type": "integer" },
+        "shippingFee": { "type": "integer" },
+        "totalAmount": { "type": "integer" },
+        "itemCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["Menunggu Pembayaran", "Diproses", "Dikirim", "Selesai", "Dibatalkan"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber", "buyerUid", "buyerName", "buyerEmail", "buyerPhone",
+        "shippingAddress", "shippingCity", "paymentMethod",
+        "subtotal", "shippingFee", "totalAmount", "itemCount",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item belonging to an order inside orders/{orderId}/items.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "unitPrice": { "type": "integer" },
+        "qty": { "type": "integer" },
+        "lineTotal": { "type": "integer" }
+      },
+      "required": ["productId", "sku", "productName", "unit", "unitPrice", "qty", "lineTotal"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted admin role assignment document managed strictly by existing admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable activity audit trail for ERP Sales and storefront order actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 120 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "entity": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "entity", "entityId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public storefront catalog with real-time stock synchronized with ERP Purchasing."
+    },
+    "/productCosts/{productId}": {
+      "schema": { "$ref": "#/entities/ProductCost" },
+      "description": "Admin-only wholesale buy prices for ERP margin privacy."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer and admin profiles (PII restricted to owner or admin)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Authorized customer orders synced in real time to ERP Sales module."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Order line items validated against authoritative catalog sellPrice."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Trusted admin role grants."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail for storefront orders and ERP sales actions."
+    }
+  }
+}

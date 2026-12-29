@@ -1,0 +1,6 @@
+{
+  "name": "SISTEM ERP FULL INTEGRATED",
+  "description": "Tampilan awal modul ERP terintegrasi berbasis Google Apps Script: Inventory, Purchasing, Sales, Fixed Asset, Accounting, HRIS/Payroll, dan User Management.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: #ebe8f2;
+    color: #2c2638;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.erp-canvas {
+  background-color: #ebe8f2;
+  background-image:
+    radial-gradient(ellipse 75% 65% at 50% 42%, rgba(255, 255, 255, 0.72) 0%, rgba(235, 232, 242, 0) 72%),
+    linear-gradient(128deg, rgba(224, 219, 236, 0.85) 0%, rgba(242, 240, 248, 0.92) 32%, rgba(232, 228, 241, 0.88) 58%, rgba(247, 245, 250, 0.94) 76%, rgba(226, 220, 238, 0.82) 100%);
+}
+
+.erp-band-1 {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.14) 100%);
+  transform: rotate(-32deg);
+}
+
+.erp-band-2 {
+  background: linear-gradient(180deg, rgba(214, 206, 230, 0.42) 0%, rgba(236, 232, 244, 0.08) 100%);
+  transform: rotate(-32deg);
+}
+
+.erp-band-3 {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.08) 100%);
+  transform: rotate(-32deg);
+}
+
+.erp-tile-surface {
+  background: linear-gradient(180deg, #ffffff 0%, #fcfbfd 100%);
+  box-shadow:
+    0 6px 18px rgba(58, 45, 84, 0.09),
+    0 1px 3px rgba(58, 45, 84, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .erp-tile-surface,
+.group:focus-visible .erp-tile-surface {
+  transform: translateY(-4px);
+  box-shadow:
+    0 14px 28px rgba(58, 45, 84, 0.14),
+    0 4px 10px rgba(58, 45, 84, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.group:active .erp-tile-surface {
+  transform: translateY(-1px) scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-tile-surface {
+    transition: none;
+  }
+  .group:hover .erp-tile-surface,
+  .group:focus-visible .erp-tile-surface,
+  .group:active .erp-tile-surface {
+    transform: none;
+  }
+}

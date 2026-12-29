@@ -1,0 +1,317 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== GLOBAL SAFETY NET (Default Deny) =====
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===== HARDENED GLOBAL PRIMITIVES =====
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'auliamiftahazzahra966@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ===== ENTITY VALIDATION BLUEPRINTS (Synced with firebase-blueprint.json) =====
+    function isValidProduct(data) {
+      return data.keys().hasAll(['sku', 'name', 'category', 'subcategory', 'unit', 'sellPrice', 'stock', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['sku', 'name', 'category', 'subcategory', 'unit', 'sellPrice', 'stock', 'status', 'description', 'imageUrl', 'lastOrderId', 'updatedAt'])
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 && data.sku.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.subcategory is string && data.subcategory.size() >= 1 && data.subcategory.size() <= 80
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && data.sellPrice is int && data.sellPrice >= 0 && data.sellPrice <= 100000000
+        && data.stock is int && data.stock >= 0 && data.stock <= 1000000
+        && data.status in ['Aktif', 'Nonaktif']
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 300000))
+        && (!('lastOrderId' in data) || isValidId(data.lastOrderId))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductCost(data) {
+      return data.keys().hasAll(['sku', 'buyPrice', 'updatedAt'])
+        && data.keys().hasOnly(['sku', 'buyPrice', 'updatedAt'])
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 && data.sku.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.buyPrice is int && data.buyPrice >= 0 && data.buyPrice <= 100000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'address', 'city', 'postalCode', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 300))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 12))
+        && data.role in ['customer', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'buyerUid', 'buyerName', 'buyerEmail', 'buyerPhone',
+          'shippingAddress', 'shippingCity', 'paymentMethod',
+          'subtotal', 'shippingFee', 'totalAmount', 'itemCount',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber', 'buyerUid', 'buyerName', 'buyerEmail', 'buyerPhone',
+          'shippingAddress', 'shippingCity', 'postalCode', 'paymentMethod', 'notes',
+          'deliveryMethod', 'distanceKm', 'pickupSchedule',
+          'discountAmount', 'voucherCode',
+          'subtotal', 'shippingFee', 'totalAmount', 'itemCount',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidId(data.buyerUid)
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 100
+        && data.buyerEmail is string && data.buyerEmail.size() >= 3 && data.buyerEmail.size() <= 120
+        && data.buyerPhone is string && data.buyerPhone.size() >= 6 && data.buyerPhone.size() <= 30
+        && data.shippingAddress is string && data.shippingAddress.size() >= 5 && data.shippingAddress.size() <= 300
+        && data.shippingCity is string && data.shippingCity.size() >= 2 && data.shippingCity.size() <= 80
+        && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 12))
+        && data.paymentMethod in ['Transfer Bank', 'QRIS', 'COD']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && (!('deliveryMethod' in data) || data.deliveryMethod in ['Kirim ke Rumah', 'Ambil di Toko'])
+        && (!('distanceKm' in data) || (data.distanceKm is int && data.distanceKm >= 0 && data.distanceKm <= 2000))
+        && (!('pickupSchedule' in data) || (data.pickupSchedule is string && data.pickupSchedule.size() <= 80))
+        && (!('voucherCode' in data) || (data.voucherCode is string && data.voucherCode.size() <= 30))
+        && (!('discountAmount' in data) || (
+          data.discountAmount is int
+          && data.discountAmount >= 0
+          && data.discountAmount <= 25000
+          && data.discountAmount <= data.subtotal
+          && (data.discountAmount == 0 || ('voucherCode' in data && data.voucherCode in ['BELLSMANIS', 'NEWBELLS', 'KADOPINK', 'CANTIK15', 'ONGKIRFREE']))
+        ))
+        && (!('deliveryMethod' in data) || data.deliveryMethod != 'Ambil di Toko' || data.shippingFee == 0)
+        && data.subtotal is int && data.subtotal >= 0 && data.subtotal <= 500000000
+        && data.shippingFee is int && data.shippingFee >= 0 && data.shippingFee <= 5000000
+        && data.totalAmount is int
+        && data.totalAmount >= 0
+        && (
+          ('discountAmount' in data && data.totalAmount == data.subtotal - data.discountAmount + data.shippingFee) ||
+          (!('discountAmount' in data) && data.totalAmount == data.subtotal + data.shippingFee)
+        )
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 500
+        && data.status in ['Menunggu Pembayaran', 'Diproses', 'Dikirim', 'Selesai', 'Dibatalkan']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      return data.keys().hasAll(['productId', 'sku', 'productName', 'unit', 'unitPrice', 'qty', 'lineTotal'])
+        && data.keys().hasOnly(['productId', 'sku', 'productName', 'unit', 'unitPrice', 'qty', 'lineTotal'])
+        && isValidId(data.productId)
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 40 && data.sku.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && data.unitPrice is int && data.unitPrice >= 0 && data.unitPrice <= 100000000
+        && data.qty is int && data.qty >= 1 && data.qty <= 500
+        && data.lineTotal is int && data.lineTotal == data.unitPrice * data.qty;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorEmail', 'action', 'entity', 'entityId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorUid', 'actorEmail', 'action', 'entity', 'entityId', 'summary', 'createdAt'])
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 120
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 40
+        && data.entity is string && data.entity.size() >= 1 && data.entity.size() <= 40
+        && isValidId(data.entityId)
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    // ===== 1. PUBLIC STOREFRONT CATALOG (No buyPrice/PII) =====
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if resource.data.status == 'Aktif' || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'lastOrderId', 'updatedAt'])
+            && incoming().stock < existing().stock
+            && incoming().stock >= 0
+            && ('lastOrderId' in incoming())
+            && isValidId(incoming().lastOrderId)
+            && !exists(/databases/$(database)/documents/orders/$(incoming().lastOrderId))
+            && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId))
+            && getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.buyerUid == request.auth.uid
+          )
+        );
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // ===== 2. ADMIN-ONLY WHOLESALE COST (Margin Privacy) =====
+    match /productCosts/{productId} {
+      allow get: if isValidId(productId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(productId)
+        && isValidProductCost(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // ===== 3. PRIVATE USER PROFILES (PII Isolated) =====
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().role == 'customer'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'address', 'city', 'postalCode', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ===== 4. AUTHORIZED E-COMMERCE ORDERS -> ERP SALES =====
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (isAdmin() || existing().buyerUid == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || existing().buyerUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().buyerUid == request.auth.uid
+        && incoming().status == 'Menunggu Pembayaran'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isVerified()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().buyerUid == request.auth.uid
+            && existing().status == 'Menunggu Pembayaran'
+            && incoming().status == 'Dibatalkan'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+
+      // Subcollection: Order Line Items (Master Gate + Price Integrity)
+      match /items/{itemId} {
+        allow get: if isSignedIn()
+          && isValidId(orderId)
+          && isValidId(itemId)
+          && (
+            isAdmin() ||
+            get(/databases/$(database)/documents/orders/$(orderId)).data.buyerUid == request.auth.uid
+          );
+        allow list: if isSignedIn()
+          && isValidId(orderId)
+          && (
+            isAdmin() ||
+            get(/databases/$(database)/documents/orders/$(orderId)).data.buyerUid == request.auth.uid
+          );
+        allow create: if isSignedIn()
+          && isVerified()
+          && isValidId(orderId)
+          && isValidId(itemId)
+          && isValidOrderItem(incoming())
+          && !exists(/databases/$(database)/documents/orders/$(orderId))
+          && exists(/databases/$(database)/documents/products/$(incoming().productId))
+          && get(/databases/$(database)/documents/products/$(incoming().productId)).data.sellPrice == incoming().unitPrice
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.buyerUid == request.auth.uid;
+        allow update, delete: if isAdmin() && isValidId(orderId) && isValidId(itemId);
+      }
+    }
+
+    // ===== 5. TRUSTED ADMIN GRANTS =====
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(uid)
+        && isValidAdminGrant(incoming())
+        && incoming().grantedAt == request.time;
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // ===== 6. IMMUTABLE AUDIT LOGS =====
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isVerified()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
