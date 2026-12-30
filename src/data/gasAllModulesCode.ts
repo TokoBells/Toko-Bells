@@ -1469,6 +1469,12 @@ export const GAS_MODULES_SCRIPT = String.raw`
       modState.accounting.jurnal.unshift({ id: 'jr-' + Date.now(), ref: 'JRN-' + Date.now().toString().slice(-4), tgl: tgl, modul: 'Sales (POS)', ket: 'Kasir Offline ' + ref + ' (' + cust + ')', debit: total, kredit: total, status: 'Posted' });
       saveState(); saveModState();
       addSysLog('Sales', 'BUAT', 'Kasir Offline ' + ref + ' ' + rp(total) + ' (' + window._gasPosPay + ')');
+      window._gasLastPosReceipt = {
+        ref: ref, tgl: tgl, time: new Date().toLocaleTimeString('id-ID'), cust: cust,
+        cashier: CURRENT_USER_NAME, pay: window._gasPosPay,
+        lines: cart.map(function (c) { return { name: c.name, qty: c.qty, price: c.price }; }),
+        subtotal: subtotal, disc: disc, total: total, paid: paid, change: Math.max(0, paid - total)
+      };
       document.getElementById('modal-root').innerHTML =
         '<div class="backdrop" onclick="closeModal()"><div class="modal" style="max-width:360px" onclick="event.stopPropagation()">' +
           '<div class="mhead"><span>Struk Kasir Toko Bells</span><button type="button" class="btn-icon" onclick="closeModal()">&times;</button></div>' +
@@ -1482,19 +1488,61 @@ export const GAS_MODULES_SCRIPT = String.raw`
             '<div style="display:flex;justify-content:space-between;font-size:13px"><strong>TOTAL</strong><strong>' + rp(total) + '</strong></div>' +
             '<div style="display:flex;justify-content:space-between"><span>Bayar (' + esc(window._gasPosPay) + ')</span><span>' + rp(paid) + '</span></div>' +
             '<div style="display:flex;justify-content:space-between"><span>Kembalian</span><span>' + rp(Math.max(0, paid - total)) + '</span></div>' +
+            '<div style="text-align:center;font-size:10px;color:#6c757d;border-top:1px dashed #adb5bd;margin-top:8px;padding-top:6px">Terima kasih telah berbelanja di Toko Bells!</div>' +
           '</div>' +
-          '<div class="mfoot no-print"><button type="button" class="btn btn-outline" onclick="closeModal()">Selesai</button><button type="button" class="btn btn-primary" onclick="window.print()">Cetak Struk</button></div>' +
+          '<div class="mfoot no-print" style="flex-wrap:wrap;gap:6px"><button type="button" class="btn btn-outline" onclick="closeModal()">Selesai</button><button type="button" class="btn btn-primary" onclick="gasPrintPosReceipt(\'58mm\')">Cetak 58mm</button><button type="button" class="btn btn-primary" style="background:#198754;border-color:#198754" onclick="gasPrintPosReceipt(\'80mm\')">Cetak 80mm</button></div>' +
         '</div></div>';
       window._gasPosCart = []; window._gasPosDisc = 0; window._gasPosCash = 0;
       renderModPage(); toast('Transaksi kasir ' + ref + ' tersimpan & stok berkurang!');
     }
+    function gasPrintIframe(html) {
+      var f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(f);
+      var d = f.contentDocument || f.contentWindow.document;
+      d.open(); d.write(html); d.close();
+      setTimeout(function () {
+        try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.print(); }
+        setTimeout(function () { if (f.parentNode) f.parentNode.removeChild(f); }, 1500);
+      }, 250);
+    }
+    function gasPrintPosReceipt(width) {
+      var r = window._gasLastPosReceipt; if (!r) return;
+      var w = width === '80mm' ? '72mm' : '48mm';
+      var html = '<!doctype html><html><head><meta charset="utf-8"/><style>@page{size:' + width + ' auto;margin:0}body{width:' + w + ';margin:0 auto;padding:6px 4px 14px;font-family:Courier New,monospace;font-size:11px;color:#000}.c{text-align:center}.d{border-top:1px dashed #000;margin:6px 0}.row{display:flex;justify-content:space-between;gap:4px}</style></head><body>' +
+        '<div class="c"><strong style="font-size:14px">Toko Bells</strong><br/>Belimbing, Kosambi, Tangerang 15212</div><div class="d"></div>' +
+        '<div class="row"><span>No. Struk</span><strong>' + esc(r.ref) + '</strong></div>' +
+        '<div class="row"><span>Waktu</span><span>' + esc(r.tgl + ' ' + r.time) + '</span></div>' +
+        '<div class="row"><span>Kasir</span><span>' + esc(r.cashier) + '</span></div>' +
+        '<div class="row"><span>Pelanggan</span><span>' + esc(r.cust) + '</span></div><div class="d"></div>' +
+        r.lines.map(function (l) { return '<div><strong>' + esc(l.name) + '</strong><div class="row"><span>' + l.qty + ' x ' + rp(l.price) + '</span><span>' + rp(l.price * l.qty) + '</span></div></div>'; }).join('') +
+        '<div class="d"></div><div class="row"><span>Subtotal</span><span>' + rp(r.subtotal) + '</span></div>' +
+        (r.disc > 0 ? '<div class="row"><span>Diskon</span><span>-' + rp(r.disc) + '</span></div>' : '') +
+        '<div class="row" style="font-size:13px"><strong>TOTAL</strong><strong>' + rp(r.total) + '</strong></div>' +
+        '<div class="row"><span>Bayar (' + esc(r.pay) + ')</span><span>' + rp(r.paid) + '</span></div>' +
+        '<div class="row"><span>Kembalian</span><span>' + rp(r.change) + '</span></div><div class="d"></div>' +
+        '<div class="c" style="font-size:10px">Terima kasih telah berbelanja di Toko Bells!</div></body></html>';
+      gasPrintIframe(html);
+    }
+    function gasPrintOnlineResi(idx) {
+      var o = (window._gasOnlineOrders || [])[idx]; if (!o) return;
+      var html = '<!doctype html><html><head><meta charset="utf-8"/><style>@page{size:100mm 150mm;margin:3mm}body{font-family:Arial,sans-serif;font-size:10.5px;color:#111}.box{border:2px solid #111;padding:8px}.hd{display:flex;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:6px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}.cd{border:1px solid #333;padding:6px}.t{font-size:9px;font-weight:700;text-transform:uppercase;color:#555}</style></head><body>' +
+        '<div class="box"><div class="hd"><div><strong style="font-size:16px">Toko Bells</strong><br/>RESI PENGIRIMAN E-COMMERCE</div><div style="text-align:right"><strong>' + esc(o.orderNumber) + '</strong><br/>' + esc(o.waktu) + '</div></div>' +
+        '<div class="g2"><div class="cd"><div class="t">Pengirim (Toko)</div><strong>Toko Bells</strong><br/>Belimbing, Kosambi, Kab. Tangerang 15212<br/>Pemilik: Aulia Miftah Az-Zahra</div>' +
+        '<div class="cd"><div class="t">Penerima (Pembeli)</div><strong>' + esc(o.pembeli) + '</strong><br/>HP/WA: <strong>' + esc(o.hp) + '</strong><br/>' + esc(o.alamat || '-') + '</div></div>' +
+        '<div class="cd" style="margin-bottom:6px"><div class="t">Barang Pesanan (' + esc(o.metodeKirim) + ')</div><div>' + esc(o.items || '-') + '</div></div>' +
+        '<div class="cd" style="display:flex;justify-content:space-between;font-size:13px"><strong>TOTAL (' + esc(o.metodeBayar || 'Online') + ')</strong><strong>' + rp(o.total) + '</strong></div>' +
+        (o.catatan ? '<div style="margin-top:6px;font-size:9.5px"><strong>Catatan:</strong> ' + esc(o.catatan) + '</div>' : '') +
+        '</div></body></html>';
+      gasPrintIframe(html);
+    }
     function renderGasOnlineOrders() {
       var rows = window._gasOnlineOrders || [];
       return '<div class="card"><div class="card-head"><h2>Pesanan Online (Sinkron Vercel &rarr; Google Sheets)</h2><button type="button" class="btn btn-primary" onclick="loadGasOnlineOrders()">Muat Ulang Data</button></div>' +
-        '<div class="table-wrap"><table><thead><tr><th>No. Order</th><th>Waktu</th><th>Pembeli</th><th>Metode Kirim</th><th>Barang</th><th class="right">Total</th></tr></thead><tbody>' +
-        (rows.length ? rows.map(function (o) {
-          return '<tr><td class="mono"><strong>' + esc(o.orderNumber) + '</strong></td><td>' + esc(o.waktu) + '</td><td>' + esc(o.pembeli) + '<br/><span style="font-size:10px;color:#6c757d">' + esc(o.hp) + '</span></td><td>' + esc(o.metodeKirim) + '</td><td>' + esc(o.items || '-') + '</td><td class="right tabular"><strong>' + rp(o.total) + '</strong></td></tr>';
-        }).join('') : '<tr><td colspan="6" style="text-align:center;color:#6c757d;padding:24px">Belum ada pesanan online masuk dari Vercel ke tab DB_Online_Orders. Pastikan VITE_GAS_WEBHOOK_URL sudah diisi di Vercel.</td></tr>') +
+        '<div class="table-wrap"><table><thead><tr><th>No. Order</th><th>Waktu</th><th>Pembeli</th><th>Metode Kirim</th><th>Barang</th><th class="right">Total</th><th class="right">Resi</th></tr></thead><tbody>' +
+        (rows.length ? rows.map(function (o, idx) {
+          return '<tr><td class="mono"><strong>' + esc(o.orderNumber) + '</strong></td><td>' + esc(o.waktu) + '</td><td>' + esc(o.pembeli) + '<br/><span style="font-size:10px;color:#6c757d">' + esc(o.hp) + '</span></td><td>' + esc(o.metodeKirim) + '</td><td>' + esc(o.items || '-') + '</td><td class="right tabular"><strong>' + rp(o.total) + '</strong></td><td class="right"><button type="button" class="btn btn-outline" style="padding:4px 8px;font-size:11px" onclick="gasPrintOnlineResi(' + idx + ')">Cetak Resi</button></td></tr>';
+        }).join('') : '<tr><td colspan="7" style="text-align:center;color:#6c757d;padding:24px">Belum ada pesanan online masuk dari Vercel ke tab DB_Online_Orders. Pastikan VITE_GAS_WEBHOOK_URL sudah diisi di Vercel.</td></tr>') +
         '</tbody></table></div></div>';
     }
     function loadGasOnlineOrders() {

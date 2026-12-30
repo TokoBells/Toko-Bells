@@ -17,6 +17,7 @@ import { formatAuditTimestamp, formatRupiah } from '../../data/purchasingTypes';
 import { useErpStore } from '../../data/erpStore';
 import { InventoryItem, SalesTransaction, StockMovement } from '../../data/erpIntegratedTypes';
 import { AuthUser } from '../LoginScreen';
+import { printThermalPosReceipt } from '../../lib/printDocuments';
 
 interface PosCartLine {
   item: InventoryItem;
@@ -55,6 +56,8 @@ export function SalesKasirPos({
   const [discountRp, setDiscountRp] = useState(0);
   const [cashGiven, setCashGiven] = useState<number>(0);
   const [postToAccounting, setPostToAccounting] = useState(true);
+  const [paperWidth, setPaperWidth] = useState<'58mm' | '80mm'>('58mm');
+  const [autoPrint, setAutoPrint] = useState(false);
   const [receipt, setReceipt] = useState<PosReceipt | null>(null);
 
   const categories = useMemo(() => {
@@ -225,7 +228,7 @@ export function SalesKasirPos({
       `Transaksi Kasir Offline ${refNumber}: ${totalQty} item · ${formatRupiah(grandTotal)} (${paymentMethod})`
     );
 
-    setReceipt({
+    const nextReceipt: PosReceipt = {
       number: refNumber,
       dateTime: formatAuditTimestamp(now),
       cashier: user.name,
@@ -243,7 +246,20 @@ export function SalesKasirPos({
       total: grandTotal,
       paidAmount,
       change: changeAmount,
-    });
+    };
+    setReceipt(nextReceipt);
+
+    if (autoPrint) {
+      printThermalPosReceipt(
+        {
+          storeName: company.name || 'Toko Bells',
+          storeAddress: company.address || 'Belimbing, Kosambi, Kab. Tangerang 15212',
+          storePhone: company.phone || '',
+          ...nextReceipt,
+        },
+        paperWidth
+      );
+    }
 
     setCart([]);
     setDiscountRp(0);
@@ -521,6 +537,30 @@ export function SalesKasirPos({
               <span>Otomatis catat ke Jurnal Umum Accounting &amp; kurangi stok Inventory</span>
             </label>
 
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#495057]">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={autoPrint}
+                  onChange={(e) => setAutoPrint(e.target.checked)}
+                  className="accent-[#198754]"
+                />
+                <span>Langsung buka print struk setelah bayar</span>
+              </label>
+              <div className="inline-flex rounded border border-[#ced4da] overflow-hidden text-[10px] font-semibold">
+                {(['58mm', '80mm'] as const).map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => setPaperWidth(w)}
+                    className={`px-2 py-0.5 ${paperWidth === w ? 'bg-[#212529] text-white' : 'bg-white text-[#495057]'}`}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Totals */}
             <div className="space-y-1.5 pt-2 border-t border-[#dee2e6]">
               <div className="flex justify-between text-[#495057]">
@@ -622,22 +662,51 @@ export function SalesKasirPos({
               </p>
             </div>
 
-            <div className="px-4 py-3 border-t border-[#dee2e6] flex gap-2 no-print">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded bg-[#0d6efd] text-white text-xs font-semibold"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Cetak Struk
-              </button>
-              <button
-                type="button"
-                onClick={() => setReceipt(null)}
-                className="px-4 py-2 rounded border border-[#ced4da] text-xs font-semibold"
-              >
-                Selesai
-              </button>
+            <div className="px-4 py-3 border-t border-[#dee2e6] bg-[#f8f9fa] space-y-2.5 no-print">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[#495057]">Ukuran Kertas Struk Thermal:</span>
+                <div className="inline-flex rounded-md border border-[#ced4da] bg-white p-0.5 font-semibold">
+                  {(['58mm', '80mm'] as const).map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setPaperWidth(w)}
+                      className={`px-2.5 py-0.5 rounded ${
+                        paperWidth === w ? 'bg-[#212529] text-white' : 'text-[#495057]'
+                      }`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    printThermalPosReceipt(
+                      {
+                        storeName: company.name || 'Toko Bells',
+                        storeAddress: company.address || 'Belimbing, Kosambi, Kab. Tangerang 15212',
+                        storePhone: company.phone || '',
+                        ...receipt,
+                      },
+                      paperWidth
+                    )
+                  }
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded bg-[#0d6efd] hover:bg-[#0b5ed7] text-white text-xs font-semibold"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Cetak Struk ({paperWidth})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceipt(null)}
+                  className="px-4 py-2 rounded border border-[#ced4da] bg-white text-xs font-semibold"
+                >
+                  Selesai
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -7,12 +7,14 @@ import {
   Loader2,
   LogOut,
   Package,
+  Printer,
   RefreshCw,
   ShoppingBag,
   Store,
   Users,
 } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
+import { ShippingResiModal } from '../ShippingResiModal';
 import { STORE_NAME, formatRupiah } from '../../data/purchasingTypes';
 import { AuthUser } from '../LoginScreen';
 import {
@@ -64,6 +66,7 @@ export function SalesWorkspace({
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [itemsByOrder, setItemsByOrder] = useState<Record<string, CloudOrderItem[]>>({});
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+  const [resiOrder, setResiOrder] = useState<CloudOrder | null>(null);
   const [toast, setToast] = useState('');
 
   const hasCloudAdmin = Boolean(fbUser && isOwnerEmail(fbUser.email));
@@ -373,10 +376,18 @@ export function SalesWorkspace({
                               </p>
                             </button>
 
-                            <div className="flex items-center gap-3 shrink-0">
+                            <div className="flex items-center gap-2 shrink-0 flex-wrap">
                               <span className="font-mono text-sm font-bold text-[#198754] tabular-nums">
                                 {formatRupiah(order.totalAmount)}
                               </span>
+                              <button
+                                type="button"
+                                onClick={() => setResiOrder(order)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-md border border-[#0d6efd] text-[#0d6efd] hover:bg-[#e7f1ff] transition-colors whitespace-nowrap"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Resi</span>
+                              </button>
                               <select
                                 aria-label={`Ubah status ${order.orderNumber}`}
                                 disabled={statusBusyId === order.id}
@@ -540,6 +551,12 @@ export function SalesWorkspace({
           </>
         )}
       </main>
+
+      <ShippingResiModal
+        order={resiOrder}
+        initialItems={resiOrder ? itemsByOrder[resiOrder.id] : undefined}
+        onClose={() => setResiOrder(null)}
+      />
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-[#212529] text-white text-xs font-medium shadow-lg">

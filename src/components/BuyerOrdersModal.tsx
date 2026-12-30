@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Loader2, LogOut, Package, Save, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, LogOut, Package, Printer, Save, X } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
+import { ShippingResiModal } from './ShippingResiModal';
 import { formatRupiah } from '../data/purchasingTypes';
 import {
   CloudOrder,
@@ -41,6 +42,7 @@ export function BuyerOrdersModal({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [itemsByOrder, setItemsByOrder] = useState<Record<string, CloudOrderItem[]>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [resiOrder, setResiOrder] = useState<CloudOrder | null>(null);
 
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
@@ -329,8 +331,16 @@ export function BuyerOrdersModal({
                               </div>
                             )}
 
-                            {order.status === 'Menunggu Pembayaran' && (
-                              <div className="pt-2 flex justify-end">
+                            <div className="pt-2 flex flex-wrap justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setResiOrder(order)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#F0C9DA] bg-white text-[#9A2756] hover:bg-[#FFF0F6] font-semibold transition-colors"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Lihat / Cetak Resi</span>
+                              </button>
+                              {order.status === 'Menunggu Pembayaran' && (
                                 <button
                                   type="button"
                                   disabled={busyId === order.id}
@@ -339,8 +349,8 @@ export function BuyerOrdersModal({
                                 >
                                   {busyId === order.id ? 'Membatalkan...' : 'Batalkan Pesanan'}
                                 </button>
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </div>
                         )}
                       </div>
@@ -421,6 +431,12 @@ export function BuyerOrdersModal({
           </>
         )}
       </div>
+
+      <ShippingResiModal
+        order={resiOrder}
+        initialItems={resiOrder ? itemsByOrder[resiOrder.id] : undefined}
+        onClose={() => setResiOrder(null)}
+      />
     </div>
   );
 }
